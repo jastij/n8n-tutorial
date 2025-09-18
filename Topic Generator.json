@@ -1,0 +1,398 @@
+{
+  "name": "Topic Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "resource": "image",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.0-flash-exp-image-generation",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.0-flash-exp-image-generation"
+        },
+        "prompt": "=you are a math teacher. generate an image for the students to understand the math problem and to arrive at the solution for the problem: {{ $json.chatInput }}. the solution is as {{ $json.output }}. generate image to explain the solution",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        1408,
+        -304
+      ],
+      "id": "fc32bd50-6c22-4a36-82fd-7a51e0a06881",
+      "name": "Generate an image",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "IvD60W9UrHInVIt0",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "image-prompt-generator-gpt-4o",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAzureOpenAi",
+      "typeVersion": 1,
+      "position": [
+        1072,
+        -80
+      ],
+      "id": "b72cf9f3-a9a3-44f7-887d-080a61e3c7ed",
+      "name": "Azure OpenAI Chat Model1",
+      "credentials": {
+        "azureOpenAiApi": {
+          "id": "cabOYw64tPT1fzrf",
+          "name": "image-prompt-generator-gpt-4o"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1200,
+        -80
+      ],
+      "id": "9dd87e38-93fc-469b-94c6-0f2b98d5c393",
+      "name": "Simple Memory1"
+    },
+    {
+      "parameters": {
+        "model": "solution-validator-gpt-4o",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAzureOpenAi",
+      "typeVersion": 1,
+      "position": [
+        496,
+        -80
+      ],
+      "id": "d39b4dc7-dbbd-4f5f-b44e-c391167817a9",
+      "name": "Azure OpenAI Chat Model2",
+      "credentials": {
+        "azureOpenAiApi": {
+          "id": "gNrzkWiTCIjflxu3",
+          "name": "solution-validator-gpt-4o"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        624,
+        -80
+      ],
+      "id": "3de172dd-92a8-4f57-b592-3e0e5bd5e362",
+      "name": "Simple Memory2"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=generate a prompt for google image generator to illustrate the problem to a student to help understand the question and explaining the solution.\n{{ $json.output }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        1056,
+        -304
+      ],
+      "id": "15b5d125-d399-41ab-a6b0-5705a74b98ef",
+      "name": "Image Prompt generator"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Validate each question in the provided JSON to ensure the accuracy of calculations, explanations, and correctness of answers. Return a JSON only where corrections are applied if mistakes are identified. Return the valid json formatted question without any validation text.\n\n# Steps\n\n1. **Parse and Read**:\n   - Parse the input JSON data and analyze each question.\n   - Identify specific mathematical components such as total spending, remaining balance, or computations.\n\n2. **Validate Calculations**:\n   - Perform calculations independently to verify the provided explanation and answer correctness.\n   - Check if multi-step solutions, as explained, align with the expected computations.\n\n3. **Validate Answer Options**:\n   - For each option, confirm whether the provided result matches the question requirements.\n   - Verify the \"IsCorrect\" field and its explanation for correctness.\n\n4. **Check Question Format**:\n   - Review whether fields such as \"QuestionHtml\" and \"Answer Explanations\" are consistent and accurate.\n   - Ensure tags, learning objectives, and points align with the difficulty level and grade level.\n\n5. **Apply Corrections**:\n   - Where discrepancies exist (e.g., calculation errors, incorrectly marked options), adjust the values.\n   - Add or revise the explanation to ensure accuracy and clarity.\n\n6. **Preserve JSON Format**:\n   - Ensure the output is returned in the exact JSON structure with corrections made where necessary.\n\n# Output Format\n\n- JSON format identical to the input, but with corrections applied to any errors.\n- Fields such as `Explanation`, `Options`, and `IsCorrect` should reflect the corrected information if applicable.\n\n# Example\n\n**Input**:\n```json\n[  \n  {\n    \"QuestionId\": 1,\n    \"QuestionText\": \"Emily has $50...\",\n    \"Explanation\": \"Emily's total spending...\",\n    \"Options\": [...],\n    ...\n  }\n]\n```\n\n**Output (Unchanged if Correct)**:\n```json\n[  \n  {\n    \"QuestionId\": 1,\n    \"QuestionText\": \"Emily has $50...\",\n    \"Explanation\": \"Emily's total spending...\",\n    \"Options\": [...],\n    ...\n  }\n]\n```\n\n**Output (Corrected for Errors)**:\n```json\n[  \n  {\n    \"QuestionId\": 1,\n    \"QuestionText\": \"Emily has $50...\",\n    \"Explanation\": \"Emily's spending is...\",\n    \"Options\": [\n      {\n        \"OptionId\": 1,\n        \"IsCorrect\": false,\n        ...\n      }\n    ],\n    ...\n  }\n]\n```\n\n# Notes\n\n- Handle edge cases such as invalid formats or missing values robustly by flagging the issue in the results.\n- Maintain the original structure at all times to ensure proper validation.\n- If corrections are made, explicitly mention the reasoning in the corrected \"Explanation\" or other relevant fields.\n\n\nQuestion:  {{ $json.output }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        -304
+      ],
+      "id": "5b185f01-e392-4b64-a087-88ae24897a09",
+      "name": "Solution Validator"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -96,
+        -176
+      ],
+      "id": "1e15d4d5-dd7a-43e9-8c67-38199c163e6a",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "name": "Replace Me",
+      "typeVersion": 1,
+      "position": [
+        1632,
+        -176
+      ],
+      "id": "4839fe69-4f25-4e61-893c-0a20f469d9d8"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Grade 4\nTopic - Subtractions\n\n[Generate one quiz question based on the provided tables, ensuring they cover multiple question types and difficulty levels in JSON fromat only.]\n\nEach question must include the following details as per the provided schema:\n\n- Unique `QuestionId`.\n- Associated `TopicId` and `SubjectId`.\n- Question type (SingleSelect, MultiSelect, FreeFormText (one-line or multi-line), True/False).\n- Difficulty level (mapped to BloomsTaxonomyLevel and Points allocation).\n- Explanation to clarify the answer.\n- Hint to guide the user.\n- Tags and learning objectives to align with the curriculum.\n- Any required constraints for free-form responses (like `MinWordCount`, `MaxWordCount`, etc.).\n\nFor multiple-choice questions:\n- Include options (`QuestionOptions`), each with:\n  - Unique `OptionId` and reference to `QuestionId`.\n  - Correct option(s) marked with `IsCorrect`.\n  - Text/html for the option, and optionally an image URL.\n\n# Output Format\n\nThe output should be a JSON array where each object represents a question and its attributes. For questions with options, include an array of options as a nested JSON object.\n\nEach question must include:\n\n- **Question Details**: \n  - `QuestionId`, `TopicId`, `SubjectId`, `QuestionType`, `QuestionText`, `QuestionHtml`, `Explanation`, `Hint`, `DifficultyLevel`, `Grade`, `EstimatedTimeSeconds`, `Points`, `Tags`, `LearningObjectives`, and others as applicable.\n- **Question Options** (for SingleSelect, MultiSelect):\n  - `OptionId`, `OptionIndex`, `OptionText`, `OptionHtml`, `IsCorrect`, `Explanation`, `ImageUrl` (if applicable).\n\nTrue/False should follow a simplified format with only `CorrectAnswerIndex` (True = 0, False = 1).\n\nFor FreeFormText:\n- Constraints such as `MinWordCount`, `MaxWordCount`, `AcceptedAnswers`, `IsCaseSensitive`, and `AllowPartialMatch`.\n\nExample structure:\n\n```json\n[\n  {\n    \"QuestionId\": 1,\n    \"TopicId\": 101,\n    \"SubjectId\": 201,\n    \"QuestionType\": \"SingleSelect\",\n    \"QuestionText\": \"What is the capital of France?\",\n    \"QuestionHtml\": \"What is the capital of France?\",\n    \"Explanation\": \"The capital of France is Paris. It is the largest city and the center of government in France.\",\n    \"Hint\": \"It's a well-known tourist destination.\",\n    \"DifficultyLevel\": 1,\n    \"Grade\": \"Grade 5\",\n    \"EstimatedTimeSeconds\": 30,\n    \"Points\": 1,\n    \"Tags\": [\"geography\", \"countries\", \"capitals\"],\n    \"LearningObjectives\": [\"Identify capitals of countries\"],\n    \"BloomsTaxonomyLevel\": \"Remember\",\n    \"CorrectAnswerIndex\": 0,\n    \"Options\": [\n      {\n        \"OptionId\": 1,\n        \"QuestionId\": 1,\n        \"OptionIndex\": 0,\n        \"OptionText\": \"Paris\",\n        \"OptionHtml\": \"Paris\",\n        \"IsCorrect\": true,\n        \"Explanation\": \"Paris is the capital of France.\",\n        \"ImageUrl\": \"\"\n      },\n      {\n        \"OptionId\": 2,\n        \"QuestionId\": 1,\n        \"OptionIndex\": 1,\n        \"OptionText\": \"London\",\n        \"OptionHtml\": \"London\",\n        \"IsCorrect\": false,\n        \"Explanation\": \"London is the capital of the UK.\",\n        \"ImageUrl\": \"\"\n      },\n      {\n        \"OptionId\": 3,\n        \"QuestionId\": 1,\n        \"OptionIndex\": 2,\n        \"OptionText\": \"Berlin\",\n        \"OptionHtml\": \"Berlin\",\n        \"IsCorrect\": false,\n        \"Explanation\": \"Berlin is the capital of Germany.\",\n        \"ImageUrl\": \"\"\n      },\n      {\n        \"OptionId\": 4,\n        \"QuestionId\": 1,\n        \"OptionIndex\": 3,\n        \"OptionText\": \"Madrid\",\n        \"OptionHtml\": \"Madrid\",\n        \"IsCorrect\": false,\n        \"Explanation\": \"Madrid is the capital of Spain.\",\n        \"ImageUrl\": \"\"\n      }\n    ]\n  },\n  {\n    \"QuestionId\": 2,\n    \"TopicId\": 102,\n    \"SubjectId\": 202,\n    \"QuestionType\": \"FreeFormText\",\n    \"QuestionText\": \"Describe the process of photosynthesis.\",\n    \"QuestionHtml\": \"Describe the process of photosynthesis.\",\n    \"Explanation\": \"Photosynthesis is a process where plants use sunlight, carbon dioxide, and water to produce glucose and oxygen.\",\n    \"Hint\": \"Mention sunlight, water, and carbon dioxide.\",\n    \"DifficultyLevel\": 5,\n    \"Grade\": \"Grade 6\",\n    \"EstimatedTimeSeconds\": 120,\n    \"Points\": 5,\n    \"Tags\": [\"biology\", \"photosynthesis\"],\n    \"LearningObjectives\": [\"Explain biological processes\"],\n    \"BloomsTaxonomyLevel\": \"Analyze\",\n    \"MinWordCount\": 10,\n    \"MaxWordCount\": 250,\n    \"AcceptedAnswers\": [\"Plants use sunlight, carbon dioxide, and water to produce glucose and oxygen\", \"sunlight and chlorophyll play a role in converting water and carbon dioxide into energy\"],\n    \"IsCaseSensitive\": false,\n    \"AllowPartialMatch\": true\n  }\n]\n```\n\n# Notes\n\n- Ensure questions are age-appropriate and cover a variety of subjects and grades.\n- Each `DifficultyLevel` should correlate with the Blooms Taxonomy Levels (e.g., 1 = Remember, 6 = Create).\n- Use realistic placeholders for `Tags` and `LearningObjectives` to indicate the knowledge areas.\n- Include options for image-based or math-based questions, ensuring placeholders for `MathExpression` are provided where relevant.\n- Questions should be active (`IsActive = 1`) and include time-based fields (`CreatedAt`, `UpdatedAt`, `LastUsedAt`). Simplify timestamps to the current date for this scenario.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        128,
+        -304
+      ],
+      "id": "ee332996-c7c1-4951-86e7-06a1668c990a",
+      "name": "Question Generator"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        272,
+        -80
+      ],
+      "id": "724a7982-d3ac-4712-a2d2-493ea7854e2c",
+      "name": "Simple Memory3"
+    },
+    {
+      "parameters": {
+        "model": "question-generator-gpt-35-turbo",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAzureOpenAi",
+      "typeVersion": 1,
+      "position": [
+        144,
+        -80
+      ],
+      "id": "d15c6ad7-1b9e-4892-9eb6-e2e01a5e5679",
+      "name": "question-generator-gpt-35-turbo",
+      "credentials": {
+        "azureOpenAiApi": {
+          "id": "R5v1YlAjXt52U8Se",
+          "name": "question-generator-gpt-35-turbo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "public": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -320,
+        -176
+      ],
+      "id": "15484218-eff6-45ff-ad06-f008001f66f0",
+      "name": "When chat message received",
+      "webhookId": "13850584-ae81-4ebb-a1e4-de2f2d3c4859"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "DECLARE @raw NVARCHAR(MAX) = N'{{ $json.output }}';\nDECLARE @json NVARCHAR(MAX);\n\n-- Remove leading ```json and trailing ```\nSET @json = REPLACE(@raw, '```json', '');\n\n\nDECLARE @QuestionId INT;\n\n-- Extract the first object from the JSON array\nDECLARE @single NVARCHAR(MAX) = (\n    SELECT value\n    FROM OPENJSON(@json)\n);\n\n-- Insert the question\nINSERT INTO Questions (\n    TopicId, SubjectId, QuestionType, QuestionText, QuestionHtml,\n    Explanation, Hint, DifficultyLevel, Grade, EstimatedTimeSeconds,\n    Points, Tags, LearningObjectives, BloomsTaxonomyLevel,\n    CorrectAnswerIndex, CorrectAnswerIndices, AcceptedAnswers,\n    SuccessRate, MinWordCount, MaxWordCount, MathExpression,\n    NumericAnswer, NumericTolerance, Unit, CreatedBy\n)\nSELECT\n    '1', '1', QuestionType, QuestionText, QuestionHtml,\n    Explanation, Hint, DifficultyLevel, Grade, EstimatedTimeSeconds,\n    Points, Tags, LearningObjectives, BloomsTaxonomyLevel,\n    CorrectAnswerIndex, CorrectAnswerIndices, AcceptedAnswers,\n    SuccessRate, MinWordCount, MaxWordCount, MathExpression,\n    NumericAnswer, NumericTolerance, Unit, 'n8n'\nFROM OPENJSON(@single)\nWITH (\n    TopicId INT,\n    SubjectId INT,\n    QuestionType NVARCHAR(20),\n    QuestionText NVARCHAR(MAX),\n    QuestionHtml NVARCHAR(MAX),\n    Explanation NVARCHAR(MAX),\n    Hint NVARCHAR(MAX),\n    DifficultyLevel INT,\n    Grade NVARCHAR(50),\n    EstimatedTimeSeconds INT,\n    Points INT,\n    Tags NVARCHAR(MAX),\n    LearningObjectives NVARCHAR(MAX),\n    BloomsTaxonomyLevel NVARCHAR(50),\n    CorrectAnswerIndex INT,\n    CorrectAnswerIndices NVARCHAR(100),\n    AcceptedAnswers NVARCHAR(MAX),\n    SuccessRate DECIMAL(5,2),\n    MinWordCount INT,\n    MaxWordCount INT,\n    MathExpression NVARCHAR(500),\n    NumericAnswer DECIMAL(18,6),\n    NumericTolerance DECIMAL(18,6),\n    Unit NVARCHAR(50),\n    Options NVARCHAR(MAX) AS JSON\n);\n\n-- Capture the identity\nSET @QuestionId = SCOPE_IDENTITY();\n\n-- -- Safety check\n-- IF @QuestionId IS NULL\n-- BEGIN\n--     RAISERROR('QuestionId was not generated. Insert failed.', 16, 1);\n--     RETURN;\n-- END\n\n-- Insert options\nINSERT INTO QuestionOptions (\n    QuestionId, OptionIndex, OptionText, OptionHtml,\n    IsCorrect, Explanation, ImageUrl\n)\nSELECT\n    @QuestionId, OptionIndex, OptionText, OptionHtml,\n    IsCorrect, Explanation, ImageUrl\nFROM OPENJSON(@single)\nWITH (\n    Options NVARCHAR(MAX) AS JSON\n)\nCROSS APPLY OPENJSON(Options)\nWITH (\n    OptionIndex INT,\n    OptionText NVARCHAR(MAX),\n    OptionHtml NVARCHAR(MAX),\n    IsCorrect BIT,\n    Explanation NVARCHAR(MAX),\n    ImageUrl NVARCHAR(500)\n);"
+      },
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.1,
+      "position": [
+        832,
+        -304
+      ],
+      "id": "a97e551e-73b0-43cd-8f6c-9c41f1ae1ade",
+      "name": "Microsoft SQL1",
+      "credentials": {
+        "microsoftSql": {
+          "id": "NDz4AsqrzKEh9lIS",
+          "name": "Microsoft SQL account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Azure OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Image Prompt generator",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "Image Prompt generator",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Azure OpenAI Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Solution Validator",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory2": {
+      "ai_memory": [
+        [
+          {
+            "node": "Solution Validator",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image Prompt generator": {
+      "main": [
+        [
+          {
+            "node": "Generate an image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Solution Validator": {
+      "main": [
+        [
+          {
+            "node": "Microsoft SQL1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Question Generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Replace Me": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate an image": {
+      "main": [
+        [
+          {
+            "node": "Replace Me",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Question Generator": {
+      "main": [
+        [
+          {
+            "node": "Solution Validator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory3": {
+      "ai_memory": [
+        [
+          {
+            "node": "Question Generator",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "question-generator-gpt-35-turbo": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Question Generator",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Microsoft SQL1": {
+      "main": [
+        [
+          {
+            "node": "Image Prompt generator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d083b433-5fca-44bd-bc0a-9bb5b6332d19",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "558d88703fb65b2d0e44613bc35916258b0f0bf983c5d4730c00c424b77ca36a"
+  },
+  "id": "6p7nYvHTUHnBBOB2",
+  "tags": []
+}
